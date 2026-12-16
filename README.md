@@ -8,7 +8,7 @@ Master's thesis, Ghent University, Faculty of Bioscience Engineering, 2023-2024.
 
 ## Overview
 
-Standard statistical methods often fail to distinguish correlation from causation in observational data. This project frames causal inference within Pearl's structural causal model (SCM) framework, encodes causal structure as DAGs, and compares four methods on a controlled benchmark before applying the best approach to a real-world medical question.
+Standard statistical methods often fail to distinguish correlation from causation in observational data. This project frames causal inference within Pearl's structural causal model (SCM) framework, encodes causal structure as DAGs, compares four methods on a controlled benchmark, and then applies probabilistic programming to a real-world medical question.
 
 **Two case studies:**
 
@@ -28,7 +28,7 @@ All methods are framed around Pearl's causal hierarchy: **association → interv
 | Causal Forests | Python (econml `CausalForestDML`) | Yes | Yes |
 | **Probabilistic Programming (PPL)** | **Julia (Turing.jl)** | **Yes** | **Yes** |
 
-The PPL model encodes all causal relationships as a joint probabilistic model. Continuous variables are sampled with HMC; discrete variables with Particle Gibbs (PG). The full sampler is a Gibbs composition: `Gibbs(HMC(...), PG(...))`. Model coefficients are initialized via MAP estimation using `Optim.jl` before running MCMC.
+The PPL model encodes all causal relationships as a joint probabilistic model. Continuous variables are sampled with HMC; discrete variables with Particle Gibbs (PG). The full sampler is a Gibbs composition: `Gibbs(HMC(...), PG(...))`. `ics_model_optimization.ipynb` estimates the coefficients by MAP using `Optim.jl`; the ice cream intervention and counterfactual notebooks use the data-generating coefficients directly.
 
 ---
 
@@ -59,10 +59,15 @@ All methods correctly identify no causal effect (CI contains 0). PSM produces an
 
 | Model | Intervention | Counterfactual |
 |---|---|---|
-| Do-Calculus | 37.89 | 37.92 |
-| **Probabilistic Programming** | **19.38** | **19.45** |
+| Do-calculus: linear regression without `Is_Weekend` | 37.89 | 37.92 |
+| Probabilistic programming with the data-generating coefficients | 19.38 | 19.45 |
 
-The PPL model achieves roughly **2× lower RMSE** than do-calculus. By explicitly modelling noise in every variable, it handles the inherent randomness of the data generation process more faithfully than linear regression.
+These two rows are **not a like-for-like comparison**, and they do not show that probabilistic programming predicts more accurately than linear regression:
+
+- The regression leaves out `Is_Weekend`, which adds about 100 units to sales. That omission accounts for the gap: on data simulated the same way, the same regression with `Is_Weekend` included reaches an RMSE of about 20.
+- The PPL notebooks hard-code the coefficients that generated the data, so their RMSE is close to the noise level of the simulation. For the same reason, the temperature effect of 30.03 above is recovered by construction, as is the zero effect of electricity (the model has no arrow from electricity to sales).
+
+Known issue: `ice_cream_ppl_counterfactual.ipynb` scores its counterfactual predictions against the factual sales, which is why it prints an RMSE of 166.73. `ice_cream_ppl_simple.ipynb` scores them against the counterfactual outcome (19.35 in the committed run; the thesis reports 19.45).
 
 ### Real-World: Does Vitamin D Deficiency Cause Depression?
 
